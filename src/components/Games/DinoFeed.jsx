@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const FOOD_EMOJIS = ['🍕', '🐟', '🏀', '🍔', '🌮', '🍩', '🍉', '🌭', '🧁', '🍦', '🍟', '🎂']
+const FOOD_EMOJIS = ['🍕', '🐟', '🍔', '🌮', '🍩', '🍉', '🌭', '🧁', '🍦', '🍟', '🎂', '🫐', '🍗', '🥩']
+const YUCKY_EMOJIS = ['🧪', '💊', '🥾', '🧅', '🪳']  // dino won't eat these
 
 const DIFF_CONFIG = {
   easy:   { spawnMs: 2000, fallMs: 4000, questionEvery: 3, maxObjects: 6 },
@@ -233,6 +234,13 @@ function FoodItem({ item, onTap, fallDuration, flying }) {
       }}
     >
       {item.emoji}
+      {item.isYucky && (
+        <span style={{
+          position: 'absolute', top: -6, right: -8,
+          fontSize: 20, lineHeight: 1,
+          filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.4))',
+        }}>🚫</span>
+      )}
     </div>
   )
 }
@@ -255,6 +263,7 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
   const dinoRef        = useRef(null)   // for fly-to-mouth vector
   const containerRef   = useRef(null)
   const scoreRef       = useRef(0)
+  const yuckyIdsRef    = useRef(new Set())  // tracks which falling items are yucky
 
   // Keep scoreRef in sync
   useEffect(() => { scoreRef.current = score }, [score])
@@ -276,14 +285,19 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
       setObjects(prev => {
         if (prev.length >= cfg.maxObjects) return prev
         const id = nextIdRef.current++
+        const isYucky = Math.random() < 0.22
+        if (isYucky) yuckyIdsRef.current.add(id)
         return [
           ...prev,
           {
             id,
-            emoji: FOOD_EMOJIS[Math.floor(Math.random() * FOOD_EMOJIS.length)],
-            x: 5 + Math.random() * 75, // 5–80 % of screen width
+            emoji: isYucky
+              ? YUCKY_EMOJIS[Math.floor(Math.random() * YUCKY_EMOJIS.length)]
+              : FOOD_EMOJIS[Math.floor(Math.random() * FOOD_EMOJIS.length)],
+            x: 5 + Math.random() * 75,
             spawnTime: Date.now(),
             flying: false,
+            isYucky,
           },
         ]
       })
@@ -310,6 +324,18 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
   const handleTap = useCallback((id) => {
     if (pausedRef.current) return
 
+    // Synchronously check yucky status from ref before any state mutation
+    const isYucky = yuckyIdsRef.current.has(id)
+    yuckyIdsRef.current.delete(id)
+
+    if (isYucky) {
+      // Dino refuses — disappear immediately, shake, lose a point
+      setObjects(prev => prev.filter(o => o.id !== id))
+      setScore(s => Math.max(0, s - 1))
+      triggerDinoState('shake', 550)
+      return
+    }
+
     // Compute fly vector toward dino mouth
     let flyDx = '0px'
     let flyDy = '0px'
@@ -323,9 +349,8 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
       setObjects(prev => {
         const item = prev.find(o => o.id === id)
         if (!item) return prev
-        // Item's pixel position (approximate center of emoji)
         const itemLeft = (item.x / 100) * contRect.width + 26
-        const itemTop  = contRect.height * 0.3 // rough mid-fall estimate
+        const itemTop  = contRect.height * 0.3
         flyDx = `${mouthX - itemLeft}px`
         flyDy = `${mouthY - itemTop}px`
         return prev.map(o =>
@@ -341,7 +366,6 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
       setObjects(prev => prev.filter(o => o.id !== id))
     }, 380)
 
-    // Update score & state
     totalFedRef.current += 1
     setScore(s => s + 1)
     triggerDinoState('chomp', 420)

@@ -1,4 +1,18 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+
+const CANDY_STYLE_ID = 'candy-trail-styles'
+function injectCandyStyles() {
+  if (document.getElementById(CANDY_STYLE_ID)) return
+  const el = document.createElement('style')
+  el.id = CANDY_STYLE_ID
+  el.textContent = `
+    @keyframes candy-player-bob {
+      0%, 100% { transform: scale(1.1) translateY(0px); }
+      50%       { transform: scale(1.1) translateY(-4px); }
+    }
+  `
+  document.head.appendChild(el)
+}
 
 const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple']
 
@@ -20,6 +34,11 @@ const COLOR_PILL = {
   purple: 'bg-purple-500 text-white',
 }
 
+// Small candy icon per color
+const COLOR_CANDY = {
+  red: '🍭', orange: '🍊', yellow: '🌟', green: '🍬', blue: '💎', purple: '🍇',
+}
+
 function makePath(length) {
   const counts = {}
   COLORS.forEach(c => { counts[c] = 0 })
@@ -36,6 +55,7 @@ function makePath(length) {
 }
 
 export function CandyTrail({ onNeedQuestion, difficulty = 'medium' }) {
+  useEffect(() => { injectCandyStyles() }, [])
   const pathLength = difficulty === 'easy' ? 16 : difficulty === 'hard' ? 28 : 22
   const COLS = 6
 
@@ -151,13 +171,19 @@ export function CandyTrail({ onNeedQuestion, difficulty = 'medium' }) {
                   return (
                     <div
                       key={pathIdx}
-                      className={`w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold border-2 transition-all duration-300 ${
+                      className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center text-lg font-bold border-2 transition-all duration-300 ${
                         isStar
                           ? 'bg-gradient-to-br from-yellow-300 to-amber-400 border-amber-500'
                           : COLOR_STYLE[color]
-                      } ${isPlayer ? 'border-gray-900 shadow-lg scale-110 z-10 relative' : 'border-transparent'}`}
+                      } ${isPlayer ? 'border-gray-900 shadow-lg scale-110 z-10 relative' : 'border-white/60'}`}
+                      style={isPlayer ? { animation: 'candy-player-bob 0.6s ease-in-out infinite' } : undefined}
                     >
-                      {isPlayer ? '🌟' : isStar ? '🏆' : ''}
+                      {isPlayer
+                        ? <span style={{ fontSize: 22 }}>🌟</span>
+                        : isStar
+                          ? <span style={{ fontSize: 22 }}>🏆</span>
+                          : <span style={{ fontSize: 16, opacity: 0.8 }}>{COLOR_CANDY[color]}</span>
+                      }
                     </div>
                   )
                 })}

@@ -163,3 +163,18 @@ export async function deleteLibraryImage(id) {
 export async function clearLibrary() {
   return db.libraryImages.clear()
 }
+
+/** Returns { [label]: imageData } for every label that has a library entry */
+export async function getLibraryImagesByLabels(labels) {
+  const result = {}
+  const normalised = labels.map(l => l.toLowerCase())
+  const rows = await db.libraryImages
+    .filter(img => normalised.includes(img.label.toLowerCase()))
+    .toArray()
+  for (const row of rows) {
+    // prefer the first match per label (keeps user-uploaded over seeded)
+    const key = labels.find(l => l.toLowerCase() === row.label.toLowerCase()) ?? row.label
+    if (!result[key]) result[key] = row.imageData
+  }
+  return result
+}

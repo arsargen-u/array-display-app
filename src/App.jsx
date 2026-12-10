@@ -1,24 +1,28 @@
 import { useState, useCallback, useMemo } from 'react'
-import { ProgramList }    from './components/Programs/ProgramList'
-import { ProgramEditor }  from './components/Programs/ProgramEditor'
+import { ProgramList }       from './components/Programs/ProgramList'
+import { ProgramEditor }     from './components/Programs/ProgramEditor'
 import { QuestionInterrupt } from './components/Session/QuestionInterrupt'
-import { GameSelector }   from './components/Games/GameSelector'
-import { BubblePop }      from './components/Games/BubblePop'
-import { FishCatch }      from './components/Games/FishCatch'
-import { MemoryGame }     from './components/Games/MemoryGame'
-import { CandyTrail }     from './components/Games/CandyTrail'
-import { ColoringGame }   from './components/Games/ColoringGame'
-import { DinoFeed }       from './components/Games/DinoFeed'
-import { SettingsPanel }  from './components/Settings/SettingsPanel'
-import { LibraryManager } from './components/Library/LibraryManager'
+import { GameSelector }      from './components/Games/GameSelector'
+import { BubblePop }         from './components/Games/BubblePop'
+import { FishCatch }         from './components/Games/FishCatch'
+import { MemoryGame }        from './components/Games/MemoryGame'
+import { CandyTrail }        from './components/Games/CandyTrail'
+import { ColoringGame }      from './components/Games/ColoringGame'
+import { DinoFeed }          from './components/Games/DinoFeed'
+import { SettingsPanel }     from './components/Settings/SettingsPanel'
+import { LibraryManager }    from './components/Library/LibraryManager'
+import { CurriculumBrowser } from './components/Curriculum/CurriculumBrowser'
+import { CurriculumLauncher } from './components/Curriculum/CurriculumLauncher'
 import { getProgramImages, getProgramVariants } from './store/db'
 
 const SCREEN = {
-  PROGRAMS:       'programs',
-  PROGRAM_EDITOR: 'program_editor',
-  GAME_SELECT:    'game_select',
-  PLAYING:        'playing',
-  IMAGE_LIBRARY:  'image_library',
+  PROGRAMS:            'programs',
+  PROGRAM_EDITOR:      'program_editor',
+  GAME_SELECT:         'game_select',
+  PLAYING:             'playing',
+  IMAGE_LIBRARY:       'image_library',
+  CURRICULUM:          'curriculum',
+  CURRICULUM_LAUNCH:   'curriculum_launch',
 }
 
 export default function App() {
@@ -27,10 +31,11 @@ export default function App() {
   const [sessionConfig,  setSessionConfig]  = useState(null)
   const [selectedGame,   setSelectedGame]   = useState(null)
 
-  const [questionActive,  setQuestionActive]  = useState(false)
-  const [resumeCallback,  setResumeCallback]  = useState(null)
-  const [sessionResults,  setSessionResults]  = useState([])
-  const [showSettings,    setShowSettings]    = useState(false)
+  const [questionActive,       setQuestionActive]       = useState(false)
+  const [resumeCallback,       setResumeCallback]       = useState(null)
+  const [sessionResults,       setSessionResults]       = useState([])
+  const [showSettings,         setShowSettings]         = useState(false)
+  const [curriculumTemplate,   setCurriculumTemplate]   = useState(null)
 
   const consecutiveCorrects = useMemo(() => {
     let count = 0
@@ -105,6 +110,19 @@ export default function App() {
     setSessionResults([])
   }
 
+  // Curriculum template → quick-launch setup screen
+  const handleCurriculumQuickLaunch = (template) => {
+    setCurriculumTemplate(template)
+    setScreen(SCREEN.CURRICULUM_LAUNCH)
+  }
+
+  // CurriculumLauncher "Start →" with fully built config
+  const handleCurriculumStart = (config) => {
+    setSessionConfig(config)
+    setSessionResults([])
+    setScreen(SCREEN.GAME_SELECT)
+  }
+
   const difficulty = selectedGame?.difficulty ?? 'medium'
 
   return (
@@ -120,6 +138,12 @@ export default function App() {
               onClick={() => { setScreen(SCREEN.PROGRAMS); setEditingProgram(null) }}
             >
               📋 Programs
+            </NavTab>
+            <NavTab
+              active={screen === SCREEN.CURRICULUM || screen === SCREEN.CURRICULUM_LAUNCH}
+              onClick={() => { setScreen(SCREEN.CURRICULUM); setCurriculumTemplate(null) }}
+            >
+              🧠 Curriculum
             </NavTab>
             <NavTab
               active={screen === SCREEN.IMAGE_LIBRARY}
@@ -194,6 +218,22 @@ export default function App() {
         {screen === SCREEN.IMAGE_LIBRARY && (
           <div className="absolute inset-0">
             <LibraryManager />
+          </div>
+        )}
+
+        {screen === SCREEN.CURRICULUM && (
+          <div className="absolute inset-0">
+            <CurriculumBrowser onQuickLaunch={handleCurriculumQuickLaunch} />
+          </div>
+        )}
+
+        {screen === SCREEN.CURRICULUM_LAUNCH && curriculumTemplate && (
+          <div className="absolute inset-0">
+            <CurriculumLauncher
+              template={curriculumTemplate}
+              onStart={handleCurriculumStart}
+              onBack={() => setScreen(SCREEN.CURRICULUM)}
+            />
           </div>
         )}
 

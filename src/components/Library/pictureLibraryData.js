@@ -191,20 +191,84 @@ export const WIKI_VARIANTS = {
   rain:       ['Rain', 'Thunderstorm', 'Drizzle', 'Monsoon', 'Flood'],
   rainbow:    ['Rainbow', 'Double rainbow', 'Fogbow', 'Prism', 'Optical phenomenon'],
   leaf:       ['Leaf', 'Maple leaf', 'Autumn leaf color', 'Tropical vegetation', 'Deciduous'],
+
+  // EMOTIONS
+  happy:      ['Happiness', 'Smile', 'Laughter', 'Joy', 'Cheerfulness'],
+  sad:        ['Sadness', 'Crying', 'Grief', 'Melancholy', 'Sorrow'],
+  angry:      ['Anger', 'Frustration', 'Aggression', 'Irritability', 'Rage'],
+  scared:     ['Fear', 'Phobia', 'Anxiety', 'Fright', 'Terror'],
+  surprised:  ['Surprise (emotion)', 'Astonishment', 'Wonder', 'Amazement', 'Shock (circulatory)'],
+  excited:    ['Excitement', 'Enthusiasm', 'Anticipation', 'Elation', 'Euphoria'],
+  tired:      ['Fatigue', 'Drowsiness', 'Sleep deprivation', 'Yawning', 'Exhaustion'],
+  bored:      ['Boredom', 'Ennui', 'Lethargy', 'Monotony', 'Distraction'],
+
+  // COMMUNITY HELPERS
+  doctor:               ['Physician', 'Medical doctor', 'General practitioner', 'Doctor (title)', 'Surgeon'],
+  firefighter:          ['Firefighter', 'Fire department', 'Wildfire suppression', 'Fire rescue', 'Fire chief'],
+  'police officer':     ['Police officer', 'Law enforcement officer', 'Police', 'Constable', 'Sheriff'],
+  teacher:              ['Teacher', 'School teacher', 'Classroom', 'Educator', 'Professor'],
+  nurse:                ['Nurse', 'Nursing', 'Registered nurse', 'Nurse practitioner', 'Licensed practical nurse'],
+  chef:                 ['Chef', 'Cook (profession)', 'Head chef', 'Pastry chef', 'Line cook'],
+  'mail carrier':       ['Mail carrier', 'Letter carrier', 'Postal worker', 'Postman', 'Rural mail carrier'],
+  'construction worker':['Construction worker', 'Hard hat', 'Laborer', 'Carpenter', 'Bricklayer'],
+  dentist:              ['Dentist', 'Dental assistant', 'Dentistry', 'Orthodontist', 'Oral hygienist'],
+  librarian:            ['Librarian', 'Library', 'Public library', 'School librarian', 'Archivist'],
+
+  // ACTIONS / VERBS
+  eating:    ['Eating', 'Meal', 'Dining', 'Food consumption', 'Chewing'],
+  sleeping:  ['Sleep', 'Napping', 'Slumber', 'Drowsiness', 'Sleep deprivation'],
+  running:   ['Running', 'Jogging', 'Sprint (running)', 'Marathon', 'Track and field'],
+  jumping:   ['Jumping', 'Long jump', 'High jump', 'Trampoline', 'Leap'],
+  reading:   ['Reading', 'Book reading', 'Literacy', 'Reading comprehension', 'Speed reading'],
+  drinking:  ['Drinking', 'Thirst', 'Hydration', 'Beverage', 'Water'],
+  crying:    ['Crying', 'Weeping', 'Tears', 'Sobbing', 'Lacrimation'],
+  laughing:  ['Laughter', 'Laugh', 'Giggle', 'Humor', 'Chuckle'],
+  swimming:  ['Swimming', 'Swimmer', 'Freestyle swimming', 'Breaststroke', 'Backstroke'],
+  dancing:   ['Dance', 'Dancing', 'Ballet', 'Hip hop dance', 'Ballroom dance'],
+  playing:   ['Play (activity)', 'Playground', 'Outdoor play', 'Child play', 'Recreation'],
+  drawing:   ['Drawing', 'Sketch', 'Art', 'Pencil drawing', 'Illustration'],
+  writing:   ['Writing', 'Handwriting', 'Cursive', 'Penmanship', 'Calligraphy'],
+  walking:   ['Walking', 'Pedestrian', 'Hiking', 'Strolling', 'Gait'],
+  riding:    ['Cycling', 'Bicycle riding', 'Horseback riding', 'Equestrian', 'Mountain biking'],
+
+  // PERSONAL CARE
+  toothbrush:   ['Toothbrush', 'Electric toothbrush', 'Manual toothbrush', 'Toothbrushing', 'Dental hygiene'],
+  soap:         ['Soap', 'Hand soap', 'Bar soap', 'Body wash', 'Liquid soap'],
+  shampoo:      ['Shampoo', 'Hair washing', 'Hair care', 'Conditioner (hair)', 'Dry shampoo'],
+  comb:         ['Comb', 'Hairbrush', 'Fine-toothed comb', 'Brush (tool)', 'Hair styling'],
+  towel:        ['Towel', 'Bath towel', 'Hand towel', 'Beach towel', 'Washcloth'],
+  bandage:      ['Bandage', 'Adhesive bandage', 'Band-Aid', 'Gauze', 'Medical tape'],
+  medicine:     ['Medicine', 'Pharmaceutical drug', 'Pill', 'Capsule', 'Medication'],
+  'toilet paper':['Toilet paper', 'Tissue paper', 'Bathroom tissue', 'Facial tissue', 'Paper product'],
+
+  // SCHOOL ITEMS
+  crayon:    ['Crayon', 'Colored pencil', 'Oil pastels', 'Wax crayon', 'Drawing crayon'],
+  notebook:  ['Notebook', 'Spiral notebook', 'Composition book', 'Binder', 'Journal'],
+  ruler:     ['Ruler', 'Measuring instrument', 'Straight edge', 'Metric ruler', 'Protractor'],
+  eraser:    ['Eraser', 'Rubber eraser', 'Kneaded eraser', 'Vinyl eraser', 'Correction fluid'],
+  glue:      ['Glue', 'Glue stick', 'PVA glue', 'Craft glue', 'Super glue'],
+  marker:    ['Marker pen', 'Felt-tip pen', 'Highlighter', 'Whiteboard marker', 'Permanent marker'],
+  calculator:['Calculator', 'Scientific calculator', 'Graphing calculator', 'Adding machine', 'Pocket calculator'],
+  globe:     ['Globe', 'World globe', 'Terrestrial globe', 'Atlas', 'Map'],
 };
 
 export const CATEGORIES = [
-  { id: 'shapes',    label: 'Shapes',     type: 'svg',  count: SHAPES.length },
-  { id: 'colors',    label: 'Colors',     type: 'svg',  count: COLORS.length },
-  { id: 'numbers',   label: 'Numbers',    type: 'svg',  count: NUMBERS.length },
-  { id: 'letters',   label: 'Letters',    type: 'svg',  count: LETTERS.length },
-  { id: 'animals',   label: 'Animals',    type: 'wiki', count: 18 },
-  { id: 'food',      label: 'Food',       type: 'wiki', count: 17 },
-  { id: 'body',      label: 'Body Parts', type: 'wiki', count: 12 },
-  { id: 'clothing',  label: 'Clothing',   type: 'wiki', count: 12 },
-  { id: 'objects',   label: 'Objects',    type: 'wiki', count: 16 },
-  { id: 'transport', label: 'Transport',  type: 'wiki', count: 10 },
-  { id: 'nature',    label: 'Nature',     type: 'wiki', count: 12 },
+  { id: 'shapes',    label: 'Shapes',            type: 'svg',  count: SHAPES.length },
+  { id: 'colors',    label: 'Colors',            type: 'svg',  count: COLORS.length },
+  { id: 'numbers',   label: 'Numbers',           type: 'svg',  count: NUMBERS.length },
+  { id: 'letters',   label: 'Letters',           type: 'svg',  count: LETTERS.length },
+  { id: 'animals',   label: 'Animals',           type: 'wiki', count: 18 },
+  { id: 'food',      label: 'Food',              type: 'wiki', count: 17 },
+  { id: 'body',      label: 'Body Parts',        type: 'wiki', count: 12 },
+  { id: 'clothing',  label: 'Clothing',          type: 'wiki', count: 12 },
+  { id: 'objects',   label: 'Objects',           type: 'wiki', count: 16 },
+  { id: 'transport', label: 'Transport',         type: 'wiki', count: 10 },
+  { id: 'nature',    label: 'Nature',            type: 'wiki', count: 12 },
+  { id: 'emotions',  label: 'Emotions',          type: 'wiki', count: 8  },
+  { id: 'community', label: 'Community Helpers', type: 'wiki', count: 10 },
+  { id: 'actions',   label: 'Actions',           type: 'wiki', count: 15 },
+  { id: 'care',      label: 'Personal Care',     type: 'wiki', count: 8  },
+  { id: 'school',    label: 'School Items',      type: 'wiki', count: 8  },
 ];
 
 export const WIKI_CATEGORIES = {
@@ -215,6 +279,11 @@ export const WIKI_CATEGORIES = {
   objects:   ['chair','table','cup','spoon','fork','door','bed','lamp','book','ball','pencil','scissors','key','telephone','clock','umbrella'],
   transport: ['car','bus','truck','airplane','boat','bicycle','train','motorcycle','helicopter','tractor'],
   nature:    ['sun','moon','cloud','tree','flower','grass','rock','mountain','ocean','rain','rainbow','leaf'],
+  emotions:  ['happy','sad','angry','scared','surprised','excited','tired','bored'],
+  community: ['doctor','firefighter','police officer','teacher','nurse','chef','mail carrier','construction worker','dentist','librarian'],
+  actions:   ['eating','sleeping','running','jumping','reading','drinking','crying','laughing','swimming','dancing','playing','drawing','writing','walking','riding'],
+  care:      ['toothbrush','soap','shampoo','comb','towel','bandage','medicine','toilet paper'],
+  school:    ['crayon','notebook','ruler','eraser','glue','marker','calculator','globe'],
 };
 
 /**

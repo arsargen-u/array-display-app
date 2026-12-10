@@ -3,23 +3,23 @@ import { useState } from 'react'
 export const GAMES = [
   {
     id: 'bubbles',
-    name: 'Bubble Pop',
-    emoji: '🫧',
-    description: 'Pop bubbles as they float up.',
+    name: 'Balloon Pop',
+    emoji: '🎈',
+    description: 'Pop smiling balloons as they float up — golden ones are worth 3x!',
     color: 'from-indigo-400 to-purple-500',
   },
   {
     id: 'fish',
-    name: 'Fish Catch',
-    emoji: '🎣',
-    description: 'Tap fish as they swim across the screen.',
+    name: 'Whack-a-Fish',
+    emoji: '🐠',
+    description: 'Bonk fish as they pop up from the ocean floor. Sharks = big points!',
     color: 'from-sky-400 to-blue-600',
   },
   {
     id: 'memory',
     name: 'Memory Match',
     emoji: '🃏',
-    description: 'Flip cards to find matching pairs.',
+    description: 'Flip cards to find pairs! Choose Animals, Fruits, Space, or Ocean.',
     color: 'from-purple-400 to-pink-500',
   },
   {
@@ -40,7 +40,7 @@ export const GAMES = [
     id: 'dino',
     name: 'Dino Feed',
     emoji: '🦖',
-    description: 'Tap falling food to feed the hungry dinosaur!',
+    description: 'Feed the dino yummy food — but watch out for the 🚫 yucky stuff!',
     color: 'from-green-400 to-emerald-600',
   },
 ]

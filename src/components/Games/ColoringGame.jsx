@@ -244,6 +244,92 @@ const PICTURES = {
   },
 }
 
+const ROCKET_PICTURE = {
+  label: 'Rocket',
+  emoji: '🚀',
+  viewBox: '0 0 400 320',
+  regions: [
+    { id: 'space',   label: 'Space',    order: 0 },
+    { id: 'body',    label: 'Rocket',   order: 1 },
+    { id: 'window',  label: 'Window',   order: 2 },
+    { id: 'fin_l',   label: 'Left Fin', order: 3 },
+    { id: 'fin_r',   label: 'Right Fin', order: 4 },
+    { id: 'flame',   label: 'Flame',    order: 5 },
+    { id: 'star1',   label: 'Star 1',   order: 6 },
+    { id: 'star2',   label: 'Star 2',   order: 7 },
+    { id: 'moon',    label: 'Moon',     order: 8 },
+  ],
+  render: ({ fills, onRegionClick }) => {
+    const fill = (id, def) => fills[id] ?? def
+    return (
+      <g>
+        {/* Space */}
+        <rect x="0" y="0" width="400" height="320"
+          fill={fill('space', '#1e1b4b')}
+          onClick={() => onRegionClick('space')}
+          className="cursor-pointer hover:brightness-110" />
+        {/* Stars */}
+        {[{x:40,y:30},{x:120,y:55},{x:280,y:25},{x:360,y:60},{x:200,y:80},{x:320,y:40}].map((s,i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={i%2===0?3:2} fill={fill('star1','#fde047')}
+            onClick={() => onRegionClick('star1')}
+            className="cursor-pointer hover:brightness-110" />
+        ))}
+        {[{x:80,y:140},{x:350,y:130},{x:30,y:200},{x:370,y:230}].map((s,i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={2} fill={fill('star2','#e0e7ff')}
+            onClick={() => onRegionClick('star2')}
+            className="cursor-pointer hover:brightness-110" />
+        ))}
+        {/* Moon */}
+        <circle cx="340" cy="90" r="36" fill={fill('moon','#fde68a')}
+          onClick={() => onRegionClick('moon')}
+          className="cursor-pointer hover:brightness-110" />
+        <circle cx="354" cy="78" r="28" fill={fill('space','#1e1b4b')}
+          onClick={() => onRegionClick('space')}
+          className="cursor-pointer hover:brightness-110" />
+        {/* Left fin */}
+        <polygon points="130,230 160,210 160,270"
+          fill={fill('fin_l','#f87171')}
+          onClick={() => onRegionClick('fin_l')}
+          className="cursor-pointer hover:brightness-110"
+          stroke="white" strokeWidth="2" />
+        {/* Right fin */}
+        <polygon points="270,230 240,210 240,270"
+          fill={fill('fin_r','#f87171')}
+          onClick={() => onRegionClick('fin_r')}
+          className="cursor-pointer hover:brightness-110"
+          stroke="white" strokeWidth="2" />
+        {/* Rocket body */}
+        <rect x="155" y="80" width="90" height="200" rx="45"
+          fill={fill('body','#818cf8')}
+          onClick={() => onRegionClick('body')}
+          className="cursor-pointer hover:brightness-110"
+          stroke="white" strokeWidth="2" />
+        {/* Window */}
+        <circle cx="200" cy="160" r="28"
+          fill={fill('window','#67e8f9')}
+          onClick={() => onRegionClick('window')}
+          className="cursor-pointer hover:brightness-110"
+          stroke="white" strokeWidth="3" />
+        <circle cx="193" cy="153" r="10" fill="rgba(255,255,255,0.3)"
+          onClick={() => onRegionClick('window')}
+          className="cursor-pointer hover:brightness-110" />
+        {/* Flame */}
+        <ellipse cx="200" cy="292" rx="28" ry="22"
+          fill={fill('flame','#fb923c')}
+          onClick={() => onRegionClick('flame')}
+          className="cursor-pointer hover:brightness-110" />
+        <ellipse cx="200" cy="296" rx="16" ry="14"
+          fill={fill('flame','#fde047')}
+          onClick={() => onRegionClick('flame')}
+          className="cursor-pointer hover:brightness-110" />
+      </g>
+    )
+  },
+}
+
+// Merge rocket into PICTURES
+Object.assign(PICTURES, { rocket: ROCKET_PICTURE })
+
 export function ColoringGame({ onNeedQuestion, difficulty = 'medium' }) {
   const [pictureKey, setPictureKey] = useState('rainbow')
   const [fills, setFills] = useState({})

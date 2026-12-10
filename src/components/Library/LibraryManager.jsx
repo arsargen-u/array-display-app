@@ -6,6 +6,7 @@ import {
   deleteLibraryImage,
 } from '../../store/db'
 import { compressImage } from '../../utils/imageUtils'
+import { seedCategory, ITEM_CATEGORY_MAP } from '../../utils/librarySeeder'
 
 async function exportLibrary(images, customFolders) {
   const payload = {
@@ -149,6 +150,8 @@ export function LibraryManager() {
   const [showNewFolder, setShowNewFolder] = useState(false)
   const [importStatus, setImportStatus] = useState(null) // null | 'importing' | { count: number }
   const importInputRef = useRef(null)
+  const [seedStatus, setSeedStatus] = useState(null)   // null | { label, done, total } | { count }
+  const seedAbortRef = useRef(null)
 
   const reload = async () => {
     setLoading(true)
@@ -282,6 +285,25 @@ export function LibraryManager() {
     }
   }
 
+  // ── Seed a folder from Wikipedia ──────────────────────────────────────────
+  const seedableCategory = activeFolder !== '__all__' && activeFolder !== '__none__'
+    ? Object.values(ITEM_CATEGORY_MAP).includes(activeFolder) ? activeFolder : null
+    : null
+
+  const handleSeedFolder = async () => {
+    if (!seedableCategory) return
+    const ctrl = new AbortController()
+    seedAbortRef.current = ctrl
+    setSeedStatus({ label: '', done: 0, total: 0 })
+    const count = await seedCategory(seedableCategory, {
+      signal: ctrl.signal,
+      onProgress: (label, done, total) => setSeedStatus({ label, done, total }),
+    })
+    setSeedStatus({ count })
+    setTimeout(() => setSeedStatus(null), 3000)
+    reload()
+  }
+
   const isCustomFolder = (folderId) => !DEFAULT_FOLDERS.find(f => f.id === folderId)
 
   return (
@@ -394,6 +416,28 @@ export function LibraryManager() {
             className="hidden"
             onChange={handleImportFile}
           />
+          {/* Seed button — only shown for seedable folders */}
+          {seedableCategory && !seedStatus?.done && seedStatus === null && (
+            <button
+              onClick={handleSeedFolder}
+              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-semibold transition-colors active:scale-95 flex-shrink-0"
+              title="Fetch images from Wikipedia and add them to this folder"
+            >
+              🌐 Seed
+            </button>
+          )}
+          {seedStatus && typeof seedStatus.done === 'number' && (
+            <div className="px-3 py-2 bg-teal-50 text-teal-700 rounded-lg text-xs font-medium flex-shrink-0 min-w-28 text-center">
+              {seedStatus.total > 0
+                ? `Fetching ${seedStatus.done}/${seedStatus.total}: ${seedStatus.label}`
+                : 'Starting…'}
+            </div>
+          )}
+          {seedStatus?.count != null && (
+            <div className="px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex-shrink-0">
+              ✓ Seeded {seedStatus.count} images
+            </div>
+          )}
         </div>
         {/* Import status banner */}
         {importStatus && importStatus !== 'importing' && (
@@ -430,8 +474,20 @@ export function LibraryManager() {
                 {query ? 'No images match that search' : 'This folder is empty'}
               </p>
               <p className="text-gray-400 text-sm">
-                {query ? 'Try a different search term' : 'Tap ↑ Upload to add images here'}
+                {query
+                  ? 'Try a different search term'
+                  : seedableCategory
+                    ? 'Tap ↑ Upload to add your own photos, or 🌐 Seed to fetch from Wikipedia'
+                    : 'Tap ↑ Upload to add images here'}
               </p>
+              {seedableCategory && !query && seedStatus === null && (
+                <button
+                  onClick={handleSeedFolder}
+                  className="mt-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold transition-all active:scale-95"
+                >
+                  🌐 Seed from Wikipedia
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
