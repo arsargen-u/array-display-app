@@ -11,7 +11,8 @@ body {
   overscroll-behavior: none;
   overflow: hidden;
   width: 100vw;
-  height: 100vh;
+  /* dvh = dynamic viewport height: shrinks when iOS browser chrome is visible */
+  height: 100dvh;
   background: #f8fafc;
 }
 

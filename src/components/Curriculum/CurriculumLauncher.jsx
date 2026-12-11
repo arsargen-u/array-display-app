@@ -115,7 +115,7 @@ export function CurriculumLauncher({ template, onStart, onBack }) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
 
         {/* SD */}
         <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -263,24 +263,24 @@ export function CurriculumLauncher({ template, onStart, onBack }) {
           </div>
         )}
 
-      </div>
+        {/* Start button — inside scroll so it's always reachable on mobile */}
+        <div className="pt-1">
+          {launching && loadMsg && (
+            <p className="text-xs text-indigo-500 text-center mb-2 animate-pulse">{loadMsg}</p>
+          )}
+          <button
+            disabled={!canStart || launching}
+            onClick={handleStart}
+            className={`w-full py-4 rounded-2xl text-base font-bold transition-all shadow-sm ${
+              canStart && !launching
+                ? 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'
+                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            }`}
+          >
+            {launching ? 'Loading images…' : 'Start Session →'}
+          </button>
+        </div>
 
-      {/* Start button */}
-      <div className="bg-white border-t border-gray-200 px-4 py-4 flex-shrink-0">
-        {launching && loadMsg && (
-          <p className="text-xs text-indigo-500 text-center mb-2 animate-pulse">{loadMsg}</p>
-        )}
-        <button
-          disabled={!canStart || launching}
-          onClick={handleStart}
-          className={`w-full py-3 rounded-xl text-base font-bold transition-all ${
-            canStart && !launching
-              ? 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-          }`}
-        >
-          {launching ? 'Loading images…' : 'Start Session →'}
-        </button>
       </div>
     </div>
   )
