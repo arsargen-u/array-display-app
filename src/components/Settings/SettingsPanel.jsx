@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isUnsplashPreConfigured, isPexelsPreConfigured } from '../../config'
+import { supervisorAuth } from '../../services/supervisorAuth'
 
 function KeyField({ label, storageKey, placeholder, helpText, helpUrl, helpLinkLabel, isPreConfigured }) {
   const [value, setValue] = useState(localStorage.getItem(storageKey) ?? '')
@@ -60,7 +61,25 @@ function KeyField({ label, storageKey, placeholder, helpText, helpUrl, helpLinkL
   )
 }
 
-export function SettingsPanel({ onClose }) {
+export function SettingsPanel({ onClose, onSupervisorUnlock, isSupervisor = false }) {
+  const [pinInput, setPinInput] = useState('')
+  const [newPin, setNewPin] = useState('')
+  const [pinSaved, setPinSaved] = useState(false)
+  const hasPin = supervisorAuth.hasPin()
+
+  const handleSetPin = () => {
+    if (!newPin.trim()) return
+    supervisorAuth.setPin(newPin.trim())
+    setNewPin('')
+    setPinSaved(true)
+    setTimeout(() => setPinSaved(false), 2000)
+  }
+
+  const handleUnlock = () => {
+    if (onSupervisorUnlock) onSupervisorUnlock(pinInput)
+    setPinInput('')
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-6">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
@@ -98,6 +117,82 @@ export function SettingsPanel({ onClose }) {
               helpLinkLabel="pexels.com/api → Get Started"
               isPreConfigured={isPexelsPreConfigured()}
             />
+          </div>
+
+          <div className="border-t border-gray-100" />
+
+          {/* Clinic Catalog */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-3">Clinic Catalog</h3>
+            <div className="space-y-4">
+              <KeyField
+                label="Clinic Name"
+                storageKey="clinicName"
+                placeholder="My Clinic"
+                helpText="Shown on programs from the shared catalog."
+              />
+              <KeyField
+                label="Catalog URL"
+                storageKey="clinicCatalogUrl"
+                placeholder="/clinic-catalog.json"
+                helpText="Leave blank to use the default hosted catalog. Set a custom URL to point to a different catalog file."
+              />
+            </div>
+          </div>
+
+          <div className="border-t border-gray-100" />
+
+          {/* Supervisor Mode */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-3">Supervisor Mode</h3>
+
+            {isSupervisor ? (
+              <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 flex items-center gap-2">
+                <span className="text-green-600 font-bold text-sm">✓ Supervisor mode active</span>
+              </div>
+            ) : hasPin ? (
+              <div className="space-y-2">
+                <p className="text-xs text-gray-500">Supervisor PIN is set. Enter it to unlock editing controls and catalog export.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    value={pinInput}
+                    onChange={e => setPinInput(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleUnlock()}
+                    placeholder="Enter PIN…"
+                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                  <button
+                    onClick={handleUnlock}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-purple-600 hover:bg-purple-700 text-white transition-all flex-shrink-0"
+                  >
+                    Unlock
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-gray-500">Set a PIN to protect supervisor controls. BCBAs can unlock to export the clinic catalog.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    value={newPin}
+                    onChange={e => setNewPin(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleSetPin()}
+                    placeholder="Set a new PIN…"
+                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
+                  />
+                  <button
+                    onClick={handleSetPin}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex-shrink-0 ${
+                      pinSaved ? 'bg-green-500 text-white' : 'bg-purple-600 hover:bg-purple-700 text-white'
+                    }`}
+                  >
+                    {pinSaved ? '✓' : 'Set PIN'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

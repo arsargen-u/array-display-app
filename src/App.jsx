@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect } from 'react'
 import { ProgramList }       from './components/Programs/ProgramList'
 import { ProgramEditor }     from './components/Programs/ProgramEditor'
 import { QuestionInterrupt } from './components/Session/QuestionInterrupt'
@@ -13,7 +13,9 @@ import { SettingsPanel }     from './components/Settings/SettingsPanel'
 import { LibraryManager }    from './components/Library/LibraryManager'
 import { CurriculumBrowser } from './components/Curriculum/CurriculumBrowser'
 import { CurriculumLauncher } from './components/Curriculum/CurriculumLauncher'
-import { getProgramImages, getProgramVariants } from './store/db'
+import { getProgramImages, getProgramVariants, getAllPrograms, syncClinicPrograms } from './store/db'
+import { catalogService }   from './services/catalogService'
+import { supervisorAuth }   from './services/supervisorAuth'
 
 const SCREEN = {
   PROGRAMS:            'programs',
@@ -36,6 +38,24 @@ export default function App() {
   const [sessionResults,       setSessionResults]       = useState([])
   const [showSettings,         setShowSettings]         = useState(false)
   const [curriculumTemplate,   setCurriculumTemplate]   = useState(null)
+
+  const [clinicPrograms,   setClinicPrograms]   = useState([])
+  const [catalogMeta,      setCatalogMeta]       = useState(null)
+  const [catalogHasUpdate, setCatalogHasUpdate]  = useState(false)
+  const [isSupervisor,     setIsSupervisor]      = useState(false)
+  const [showExportModal,  setShowExportModal]   = useState(false)
+  const [exportJson,       setExportJson]        = useState('')
+
+  useEffect(() => {
+    catalogService.fetch().then(catalog => {
+      if (!catalog) return
+      setCatalogMeta({ version: catalog.version, clinicName: catalog.clinicName || 'Clinic' })
+      setCatalogHasUpdate(catalogService.hasUpdate(catalog))
+      syncClinicPrograms(catalog.programs || []).then(() => {
+        setClinicPrograms(catalog.programs || [])
+      })
+    })
+  }, [])
 
   const consecutiveCorrects = useMemo(() => {
     let count = 0
@@ -119,6 +139,22 @@ export default function App() {
     setSessionConfig(null)
     setSelectedGame(null)
     setSessionResults([])
+  }
+
+  const handleSupervisorUnlock = (pin) => {
+    if (supervisorAuth.verify(pin)) {
+      setIsSupervisor(true)
+    } else {
+      alert('Incorrect PIN')
+    }
+  }
+
+  const handleExportCatalog = async () => {
+    const all = await getAllPrograms()
+    const clinicOnes = all.filter(p => p.source === 'clinic')
+    const json = catalogService.exportJson(clinicOnes, localStorage.getItem('clinicName') || 'My Clinic')
+    setExportJson(json)
+    setShowExportModal(true)
   }
 
   // Curriculum template → quick-launch setup screen
@@ -212,6 +248,15 @@ export default function App() {
               onSelectProgram={handleSelectProgram}
               onNewProgram={() => { setEditingProgram(null); setScreen(SCREEN.PROGRAM_EDITOR) }}
               onEditProgram={(p) => { setEditingProgram(p); setScreen(SCREEN.PROGRAM_EDITOR) }}
+              clinicPrograms={clinicPrograms}
+              catalogHasUpdate={catalogHasUpdate}
+              catalogClinicName={catalogMeta?.clinicName || 'Clinic'}
+              isSupervisor={isSupervisor}
+              onExportCatalog={handleExportCatalog}
+              onMarkCatalogSeen={() => {
+                catalogService.markSeen(catalogMeta)
+                setCatalogHasUpdate(false)
+              }}
             />
           </div>
         )}
@@ -288,7 +333,64 @@ export default function App() {
         />
       )}
 
-      {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsPanel
+          onClose={() => setShowSettings(false)}
+          onSupervisorUnlock={handleSupervisorUnlock}
+          isSupervisor={isSupervisor}
+        />
+      )}
+
+      {showExportModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+              <h2 className="font-bold text-gray-900 text-lg">📤 Export Clinic Catalog</h2>
+              <button onClick={() => setShowExportModal(false)} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
+            </div>
+            <div className="px-6 py-4 space-y-4 overflow-y-auto flex-1">
+              <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 text-sm text-purple-800 space-y-2">
+                <p className="font-semibold">How to publish to all RBTs:</p>
+                <ol className="list-decimal list-inside space-y-1 text-purple-700">
+                  <li>Copy the JSON below</li>
+                  <li>Replace <code className="bg-purple-100 px-1 rounded font-mono text-xs">public/clinic-catalog.json</code> in your GitHub repo</li>
+                  <li>Commit and push — Render auto-deploys</li>
+                  <li>All RBT apps show a 🔔 update badge on next open</li>
+                </ol>
+              </div>
+              <textarea
+                readOnly
+                value={exportJson}
+                className="w-full h-64 font-mono text-xs border border-gray-200 rounded-xl p-3 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-purple-400"
+              />
+            </div>
+            <div className="px-6 py-4 border-t border-gray-100 flex gap-3 flex-shrink-0">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(exportJson).catch(() => {})
+                }}
+                className="flex-1 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-all active:scale-95"
+              >
+                📋 Copy to Clipboard
+              </button>
+              <button
+                onClick={() => {
+                  const blob = new Blob([exportJson], { type: 'application/json' })
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = 'clinic-catalog.json'
+                  a.click()
+                  URL.revokeObjectURL(url)
+                }}
+                className="flex-1 py-2.5 bg-gray-700 hover:bg-gray-800 text-white text-sm font-semibold rounded-xl transition-all active:scale-95"
+              >
+                ⬇ Download
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

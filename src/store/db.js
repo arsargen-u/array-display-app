@@ -39,6 +39,17 @@ db.version(4).stores({
   programs: '++id, name, trialType, createdAt, updatedAt',
 })
 
+// v5: programs have a source field ('local' | 'clinic')
+db.version(5).stores({
+  images: '++id, programId, targetName, imageUrl, imageData, source',
+  learners: '++id, name, createdAt',
+  sessions: '++id, learnerId, programId, date, score, trials',
+  activeProgramTargets: '++id, learnerId, programId, targets, arraySize, messyArray',
+  libraryImages: '++id, label, category, createdAt',
+  programVariants: '++id, programId, targetName',
+  programs: '++id, name, trialType, createdAt, updatedAt, source',
+})
+
 // --- Program stimulus images ---
 
 export async function saveImage(programId, targetName, imageData, source = 'upload') {
@@ -107,6 +118,27 @@ export async function saveProgram(data) {
 
 export async function getAllPrograms() {
   return db.programs.orderBy('updatedAt').reverse().toArray()
+}
+
+export async function getAllLocalPrograms() {
+  const all = await db.programs.orderBy('updatedAt').reverse().toArray()
+  return all.filter(p => p.source !== 'clinic')
+}
+
+export async function syncClinicPrograms(catalogPrograms) {
+  await db.programs.where('source').equals('clinic').delete()
+  if (!catalogPrograms?.length) return
+  const now = new Date().toISOString()
+  for (const p of catalogPrograms) {
+    await db.programs.add({
+      ...p,
+      id: undefined,
+      clinicId: p.id,
+      source: 'clinic',
+      createdAt: p.createdAt || now,
+      updatedAt: p.updatedAt || now,
+    })
+  }
 }
 
 export async function deleteProgram(id) {
