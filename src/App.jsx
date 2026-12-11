@@ -97,6 +97,17 @@ export default function App() {
 
   const handleQuestionComplete = (result) => {
     setSessionResults(prev => [...prev, result])
+
+    const errorCorrectionOn = sessionConfig?.errorCorrection?.enabled ?? false
+
+    if (!result?.correct && !result?.skipped && errorCorrectionOn) {
+      // Incorrect + error correction ON: keep game paused, show a fresh trial
+      // Differential reinforcement — game (reinforcer) only resumes after correct
+      setQuestionActive(false)
+      setTimeout(() => setQuestionActive(true), 350)
+      return
+    }
+
     setQuestionActive(false)
     if (resumeCallback) resumeCallback(result)
     setResumeCallback(null)

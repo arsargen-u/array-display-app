@@ -3,15 +3,18 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const FOOD_EMOJIS = ['🍕', '🐟', '🍔', '🌮', '🍩', '🍉', '🌭', '🧁', '🍦', '🍟', '🎂', '🫐', '🍗', '🥩']
-const YUCKY_EMOJIS = ['🧪', '💊', '🥾', '🧅', '🪳']  // dino won't eat these
+const YUCKY_EMOJIS = ['🧪', '💊', '🥾', '🧅', '🪳']
 
 const DIFF_CONFIG = {
-  easy:   { spawnMs: 2000, fallMs: 4000, questionEvery: 3, maxObjects: 6 },
-  medium: { spawnMs: 1500, fallMs: 3000, questionEvery: 2, maxObjects: 6 },
-  hard:   { spawnMs: 1000, fallMs: 2000, questionEvery: 1, maxObjects: 6 },
+  easy:   { spawnMs: 2200, fallMs: 4500, questionEvery: 3, maxObjects: 5 },
+  medium: { spawnMs: 1600, fallMs: 3200, questionEvery: 2, maxObjects: 6 },
+  hard:   { spawnMs: 1100, fallMs: 2200, questionEvery: 1, maxObjects: 6 },
 }
 
-// ─── CSS animations injected once ─────────────────────────────────────────────
+// Food reaches dino catch zone at ~78% of its fall duration
+const CATCH_FRACTION = 0.78
+// How close dino center needs to be to food center (% of container width)
+const CATCH_RADIUS = 14
 
 const STYLE_ID = 'dino-feed-styles'
 
@@ -54,14 +57,14 @@ function injectStyles() {
       from { top: -80px; }
       to   { top: 110%; }
     }
-    @keyframes food-fly-to-mouth {
-      0%   { transform: scale(1) translate(0, 0); opacity: 1; }
-      100% { transform: scale(0.2) translate(var(--dx), var(--dy)); opacity: 0; }
-    }
     @keyframes sparkle-pop {
       0%   { transform: scale(0) rotate(0deg); opacity: 1; }
       60%  { transform: scale(1.4) rotate(180deg); opacity: 1; }
       100% { transform: scale(0) rotate(360deg); opacity: 0; }
+    }
+    @keyframes miss-puff {
+      0%   { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(1.5) translateY(-24px); }
     }
   `
   document.head.appendChild(el)
@@ -97,8 +100,7 @@ function Sparkles() {
 
 // ─── Dino SVG ─────────────────────────────────────────────────────────────────
 
-function DinoSVG({ state }) {
-  // jaw open = idle/shake, jaw closed = chomp moment
+function DinoSVG({ state, flipped }) {
   const jawOpen = state !== 'chomp'
 
   const animStyle = {
@@ -109,54 +111,39 @@ function DinoSVG({ state }) {
   }[state] ?? {}
 
   return (
-    <div style={{ ...animStyle, display: 'inline-block', transformOrigin: 'bottom center' }}>
+    <div style={{
+      ...animStyle,
+      display: 'inline-block',
+      transformOrigin: 'bottom center',
+      transition: 'transform 0.15s ease',
+      transform: flipped ? 'scaleX(-1)' : 'scaleX(1)',
+    }}>
       <svg
-        width="180"
-        height="220"
+        width="160"
+        height="200"
         viewBox="0 0 180 220"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         style={{ filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.25))' }}
       >
-        {/* ── Tail ── */}
         <ellipse cx="28" cy="158" rx="28" ry="14" fill="#4ade80" transform="rotate(-25 28 158)" />
         <ellipse cx="14" cy="170" rx="16" ry="9"  fill="#22c55e" transform="rotate(-35 14 170)" />
-
-        {/* ── Body ── */}
         <ellipse cx="95" cy="148" rx="58" ry="52" fill="#4ade80" />
-        {/* belly highlight */}
         <ellipse cx="98" cy="158" rx="34" ry="30" fill="#86efac" />
-
-        {/* ── Back spines ── */}
         <polygon points="80,100 74,82 86,100"  fill="#16a34a" />
         <polygon points="96,93 90,72 102,93"   fill="#16a34a" />
         <polygon points="112,97 106,78 118,97" fill="#16a34a" />
-
-        {/* ── Left tiny arm ── */}
-        <ellipse cx="52" cy="162" rx="12" ry="8" fill="#22c55e" transform="rotate(30 52 162)" />
-        <ellipse cx="44" cy="170" rx="7"  ry="5" fill="#16a34a" transform="rotate(30 44 170)" />
-
-        {/* ── Right tiny arm ── */}
+        <ellipse cx="52"  cy="162" rx="12" ry="8" fill="#22c55e" transform="rotate(30 52 162)" />
+        <ellipse cx="44"  cy="170" rx="7"  ry="5" fill="#16a34a" transform="rotate(30 44 170)" />
         <ellipse cx="138" cy="162" rx="12" ry="8" fill="#22c55e" transform="rotate(-30 138 162)" />
         <ellipse cx="146" cy="170" rx="7"  ry="5" fill="#16a34a" transform="rotate(-30 146 170)" />
-
-        {/* ── Legs ── */}
         <rect x="62"  y="190" width="22" height="26" rx="10" fill="#22c55e" />
         <rect x="96"  y="192" width="22" height="24" rx="10" fill="#22c55e" />
-        {/* feet */}
         <ellipse cx="73"  cy="216" rx="16" ry="7" fill="#16a34a" />
         <ellipse cx="107" cy="216" rx="16" ry="7" fill="#16a34a" />
-
-        {/* ── Neck ── */}
         <rect x="82" y="88" width="36" height="36" rx="14" fill="#4ade80" />
-
-        {/* ── Head ── */}
         <ellipse cx="105" cy="72" rx="44" ry="38" fill="#4ade80" />
-
-        {/* ── Upper jaw extension ── */}
         <rect x="118" y="68" width="46" height="20" rx="8" fill="#4ade80" />
-
-        {/* ── Lower jaw (moves with state) ── */}
         <rect
           x="118"
           y={jawOpen ? 88 : 80}
@@ -166,71 +153,43 @@ function DinoSVG({ state }) {
           fill="#22c55e"
           style={{ transition: 'y 0.1s' }}
         />
-
-        {/* ── Teeth upper ── */}
         {jawOpen && (
           <>
             <polygon points="126,86 130,96 134,86" fill="white" />
             <polygon points="137,86 141,96 145,86" fill="white" />
             <polygon points="148,86 152,96 156,86" fill="white" />
-          </>
-        )}
-
-        {/* ── Teeth lower ── */}
-        {jawOpen && (
-          <>
             <polygon points="128,88 132,80 136,88" fill="white" />
             <polygon points="140,88 144,80 148,88" fill="white" />
+            <ellipse cx="140" cy="96" rx="14" ry="7" fill="#f87171" />
           </>
         )}
-
-        {/* ── Tongue ── */}
-        {jawOpen && (
-          <ellipse cx="140" cy="96" rx="14" ry="7" fill="#f87171" />
-        )}
-
-        {/* ── Eye white ── */}
         <ellipse cx="88"  cy="60" rx="13" ry="13" fill="white" />
         <ellipse cx="112" cy="58" rx="13" ry="13" fill="white" />
-
-        {/* ── Iris ── */}
         <ellipse cx="90"  cy="61" rx="8" ry="8" fill="#1e3a5f" />
         <ellipse cx="114" cy="59" rx="8" ry="8" fill="#1e3a5f" />
-
-        {/* ── Pupil shine ── */}
         <ellipse cx="92"  cy="59" rx="3" ry="3" fill="white" />
         <ellipse cx="116" cy="57" rx="3" ry="3" fill="white" />
-
-        {/* ── Nostril ── */}
         <ellipse cx="148" cy="58" rx="4" ry="3" fill="#16a34a" />
-
-        {/* ── Cheek blush ── */}
-        <ellipse cx="74" cy="72" rx="9" ry="6" fill="#f9a8d4" opacity="0.5" />
+        <ellipse cx="74"  cy="72" rx="9" ry="6" fill="#f9a8d4" opacity="0.5" />
       </svg>
     </div>
   )
 }
 
-// ─── Falling food item ────────────────────────────────────────────────────────
+// ─── Falling food item (no tap handler — dino walks to it) ────────────────────
 
-function FoodItem({ item, onTap, fallDuration, flying }) {
+function FoodItem({ item, fallDuration }) {
   return (
     <div
-      onPointerDown={(e) => { e.stopPropagation(); onTap(item.id) }}
       style={{
         position: 'absolute',
         left: `${item.x}%`,
         fontSize: '52px',
         lineHeight: 1,
-        cursor: 'pointer',
         userSelect: 'none',
-        animation: flying
-          ? `food-fly-to-mouth 0.35s ease-in forwards`
-          : `food-fall ${fallDuration}ms linear forwards`,
-        '--dx': item.flyDx ?? '0px',
-        '--dy': item.flyDy ?? '0px',
+        animation: `food-fall ${fallDuration}ms linear forwards`,
         zIndex: 10,
-        WebkitTapHighlightColor: 'transparent',
+        pointerEvents: 'none',
       }}
     >
       {item.emoji}
@@ -250,66 +209,146 @@ function FoodItem({ item, onTap, fallDuration, flying }) {
 export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
   const cfg = DIFF_CONFIG[difficulty] ?? DIFF_CONFIG.medium
 
-  const [objects, setObjects]       = useState([])
-  const [score, setScore]           = useState(0)
-  const [dinoState, setDinoState]   = useState('idle')
-  const [paused, setPaused]         = useState(false)
+  const [objects, setObjects]           = useState([])
+  const [score, setScore]               = useState(0)
+  const [dinoState, setDinoState]       = useState('idle')
+  const [paused, setPaused]             = useState(false)
   const [showSparkles, setShowSparkles] = useState(false)
+  const [dinoX, setDinoX]              = useState(44)   // 0–100%
+  const [dinoFlipped, setDinoFlipped]   = useState(false)
 
-  const nextIdRef      = useRef(0)
-  const totalFedRef    = useRef(0)
-  const pausedRef      = useRef(false)
-  const spawnTimerRef  = useRef(null)
-  const dinoRef        = useRef(null)   // for fly-to-mouth vector
-  const containerRef   = useRef(null)
-  const scoreRef       = useRef(0)
-  const yuckyIdsRef    = useRef(new Set())  // tracks which falling items are yucky
+  const nextIdRef        = useRef(0)
+  const totalFedRef      = useRef(0)
+  const pausedRef        = useRef(false)
+  const spawnTimerRef    = useRef(null)
+  const containerRef     = useRef(null)
+  const dinoXRef         = useRef(44)
+  const moveIntervalRef  = useRef(null)
+  const startSpawningRef = useRef(null)  // avoid stale closure in catch timeouts
+  const onNeedQRef       = useRef(onNeedQuestion)
 
-  // Keep scoreRef in sync
-  useEffect(() => { scoreRef.current = score }, [score])
-
-  // Inject CSS once
+  // Keep refs in sync
+  useEffect(() => { dinoXRef.current = dinoX }, [dinoX])
+  useEffect(() => { onNeedQRef.current = onNeedQuestion }, [onNeedQuestion])
   useEffect(() => { injectStyles() }, [])
 
-  // Trigger a timed dino animation state, then revert to idle
-  const triggerDinoState = useCallback((st, durationMs) => {
-    setDinoState(st)
-    setTimeout(() => setDinoState('idle'), durationMs)
+  // ── Movement controls ──────────────────────────────────────────────────────
+
+  const stopMoving = useCallback(() => {
+    if (moveIntervalRef.current) {
+      clearInterval(moveIntervalRef.current)
+      moveIntervalRef.current = null
+    }
   }, [])
 
-  // Spawn loop
+  // Hold left/right arrow to move; also updates flip
+  const startMoving = useCallback((dir) => {
+    stopMoving()
+    setDinoFlipped(dir < 0)
+    moveIntervalRef.current = setInterval(() => {
+      setDinoX(x => {
+        const next = Math.max(3, Math.min(82, x + dir * 2.8))
+        dinoXRef.current = next
+        return next
+      })
+    }, 40)
+  }, [stopMoving])
+
+  // Tap/click anywhere in the sky → dino walks to that x
+  const handleGameClick = useCallback((e) => {
+    if (pausedRef.current) return
+    if (e.target.closest('button')) return
+    const rect = containerRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const pct = ((e.clientX - rect.left) / rect.width) * 100
+    const targetX = Math.max(3, Math.min(82, pct - 9))
+    setDinoFlipped(targetX < dinoXRef.current - 2)
+    setDinoX(targetX)
+    dinoXRef.current = targetX
+  }, [])
+
+  // ── Dino animation helpers ─────────────────────────────────────────────────
+
+  const triggerDino = useCallback((st, ms) => {
+    setDinoState(st)
+    setTimeout(() => setDinoState('idle'), ms)
+  }, [])
+
+  // ── Spawn loop ────────────────────────────────────────────────────────────
+
   const startSpawning = useCallback(() => {
     if (spawnTimerRef.current) clearInterval(spawnTimerRef.current)
     spawnTimerRef.current = setInterval(() => {
       if (pausedRef.current) return
+
+      const id      = nextIdRef.current++
+      const isYucky = Math.random() < 0.22
+      const foodX   = 5 + Math.random() * 76   // % from left
+
       setObjects(prev => {
         if (prev.length >= cfg.maxObjects) return prev
-        const id = nextIdRef.current++
-        const isYucky = Math.random() < 0.22
-        if (isYucky) yuckyIdsRef.current.add(id)
-        return [
-          ...prev,
-          {
-            id,
-            emoji: isYucky
-              ? YUCKY_EMOJIS[Math.floor(Math.random() * YUCKY_EMOJIS.length)]
-              : FOOD_EMOJIS[Math.floor(Math.random() * FOOD_EMOJIS.length)],
-            x: 5 + Math.random() * 75,
-            spawnTime: Date.now(),
-            flying: false,
-            isYucky,
-          },
-        ]
+        return [...prev, { id, emoji: isYucky
+          ? YUCKY_EMOJIS[Math.floor(Math.random() * YUCKY_EMOJIS.length)]
+          : FOOD_EMOJIS [Math.floor(Math.random() * FOOD_EMOJIS.length)],
+          x: foodX, spawnTime: Date.now(), isYucky }]
       })
-    }, cfg.spawnMs)
-  }, [cfg.spawnMs, cfg.maxObjects])
 
-  // Auto-remove objects that have fallen off screen
+      // Schedule catch check at ~78% of the fall duration (when food reaches dino height)
+      const catchDelay = cfg.fallMs * CATCH_FRACTION
+      setTimeout(() => {
+        if (pausedRef.current) return
+
+        const dist   = Math.abs(dinoXRef.current - foodX)
+        const caught = dist < CATCH_RADIUS
+
+        // Always remove caught items; uncaught fall off via cleanup interval
+        if (caught) setObjects(prev => prev.filter(o => o.id !== id))
+
+        if (!caught) return
+
+        if (isYucky) {
+          setScore(s => Math.max(0, s - 1))
+          triggerDino('shake', 550)
+          return
+        }
+
+        // Good catch!
+        totalFedRef.current += 1
+        setScore(s => s + 1)
+        triggerDino('chomp', 420)
+
+        if (totalFedRef.current % cfg.questionEvery === 0) {
+          pausedRef.current = true
+          setPaused(true)
+          clearInterval(spawnTimerRef.current)
+
+          onNeedQRef.current((result) => {
+            pausedRef.current = false
+            setPaused(false)
+            if (result?.correct) {
+              setScore(s => s + 2)
+              setShowSparkles(true)
+              triggerDino('happy', 900)
+              setTimeout(() => setShowSparkles(false), 900)
+            } else {
+              triggerDino('shake', 550)
+            }
+            if (startSpawningRef.current) startSpawningRef.current()
+          })
+        }
+      }, catchDelay)
+    }, cfg.spawnMs)
+  }, [cfg.spawnMs, cfg.maxObjects, cfg.fallMs, cfg.questionEvery, triggerDino])
+
+  // Keep startSpawningRef current
+  useEffect(() => { startSpawningRef.current = startSpawning }, [startSpawning])
+
+  // Auto-remove items that have fallen off screen
   useEffect(() => {
     const cleanup = setInterval(() => {
       if (pausedRef.current) return
-      const deadline = Date.now() - cfg.fallMs - 200
-      setObjects(prev => prev.filter(o => o.flying || o.spawnTime > deadline))
+      const deadline = Date.now() - cfg.fallMs - 300
+      setObjects(prev => prev.filter(o => o.spawnTime > deadline))
     }, 500)
     return () => clearInterval(cleanup)
   }, [cfg.fallMs])
@@ -317,82 +356,11 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
   // Start/stop spawning on mount/difficulty change
   useEffect(() => {
     startSpawning()
-    return () => { if (spawnTimerRef.current) clearInterval(spawnTimerRef.current) }
-  }, [startSpawning])
-
-  // Tap handler
-  const handleTap = useCallback((id) => {
-    if (pausedRef.current) return
-
-    // Synchronously check yucky status from ref before any state mutation
-    const isYucky = yuckyIdsRef.current.has(id)
-    yuckyIdsRef.current.delete(id)
-
-    if (isYucky) {
-      // Dino refuses — disappear immediately, shake, lose a point
-      setObjects(prev => prev.filter(o => o.id !== id))
-      setScore(s => Math.max(0, s - 1))
-      triggerDinoState('shake', 550)
-      return
-    }
-
-    // Compute fly vector toward dino mouth
-    let flyDx = '0px'
-    let flyDy = '0px'
-    if (containerRef.current && dinoRef.current) {
-      const contRect = containerRef.current.getBoundingClientRect()
-      const dinoRect = dinoRef.current.getBoundingClientRect()
-      // Mouth is roughly right-center of dino SVG
-      const mouthX = dinoRect.left + dinoRect.width * 0.82 - contRect.left
-      const mouthY = dinoRect.top  + dinoRect.height * 0.42 - contRect.top
-
-      setObjects(prev => {
-        const item = prev.find(o => o.id === id)
-        if (!item) return prev
-        const itemLeft = (item.x / 100) * contRect.width + 26
-        const itemTop  = contRect.height * 0.3
-        flyDx = `${mouthX - itemLeft}px`
-        flyDy = `${mouthY - itemTop}px`
-        return prev.map(o =>
-          o.id === id ? { ...o, flying: true, flyDx, flyDy } : o
-        )
-      })
-    } else {
-      setObjects(prev => prev.map(o => o.id === id ? { ...o, flying: true } : o))
-    }
-
-    // Remove flying item after animation
-    setTimeout(() => {
-      setObjects(prev => prev.filter(o => o.id !== id))
-    }, 380)
-
-    totalFedRef.current += 1
-    setScore(s => s + 1)
-    triggerDinoState('chomp', 420)
-
-    // DTT question every N taps
-    if (totalFedRef.current % cfg.questionEvery === 0) {
-      pausedRef.current = true
-      setPaused(true)
+    return () => {
       clearInterval(spawnTimerRef.current)
-
-      onNeedQuestion((result) => {
-        pausedRef.current = false
-        setPaused(false)
-
-        if (result?.correct) {
-          setScore(s => s + 2)
-          setShowSparkles(true)
-          triggerDinoState('happy', 900)
-          setTimeout(() => setShowSparkles(false), 900)
-        } else {
-          triggerDinoState('shake', 550)
-        }
-
-        startSpawning()
-      })
+      clearInterval(moveIntervalRef.current)
     }
-  }, [cfg.questionEvery, onNeedQuestion, startSpawning, triggerDinoState])
+  }, [startSpawning])
 
   const diffLabel = difficulty === 'easy' ? '🐢 Easy' : difficulty === 'hard' ? '🚀 Hard' : '🐇 Medium'
 
@@ -401,30 +369,26 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
       ref={containerRef}
       className="relative w-full h-full overflow-hidden select-none"
       style={{ background: 'linear-gradient(180deg, #e0f2fe 0%, #bae6fd 40%, #7dd3fc 100%)' }}
+      onClick={handleGameClick}
     >
       {/* Clouds */}
-      <div style={{ position: 'absolute', top: '6%', left: '8%',  width: 90, height: 36, borderRadius: 18, background: 'rgba(255,255,255,0.7)' }} />
-      <div style={{ position: 'absolute', top: '4%', left: '12%', width: 60, height: 28, borderRadius: 14, background: 'rgba(255,255,255,0.55)' }} />
+      <div style={{ position: 'absolute', top: '6%', left: '8%',  width: 90,  height: 36, borderRadius: 18, background: 'rgba(255,255,255,0.7)' }} />
+      <div style={{ position: 'absolute', top: '4%', left: '12%', width: 60,  height: 28, borderRadius: 14, background: 'rgba(255,255,255,0.55)' }} />
       <div style={{ position: 'absolute', top: '9%', left: '55%', width: 110, height: 38, borderRadius: 19, background: 'rgba(255,255,255,0.65)' }} />
-      <div style={{ position: 'absolute', top: '6%', left: '63%', width: 70, height: 26, borderRadius: 13, background: 'rgba(255,255,255,0.5)' }} />
+      <div style={{ position: 'absolute', top: '6%', left: '63%', width: 70,  height: 26, borderRadius: 13, background: 'rgba(255,255,255,0.5)' }} />
 
-      {/* Ground strip */}
-      <div
-        style={{
-          position: 'absolute', bottom: 0, left: 0, right: 0, height: '18%',
-          background: 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)',
-          borderRadius: '50% 50% 0 0 / 20px 20px 0 0',
-        }}
-      />
-      {/* Ground highlight */}
-      <div
-        style={{
-          position: 'absolute', bottom: '16%', left: 0, right: 0, height: 8,
-          background: 'rgba(255,255,255,0.3)',
-        }}
-      />
+      {/* Ground */}
+      <div style={{
+        position: 'absolute', bottom: 0, left: 0, right: 0, height: '18%',
+        background: 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)',
+        borderRadius: '50% 50% 0 0 / 20px 20px 0 0',
+      }} />
+      <div style={{
+        position: 'absolute', bottom: '16%', left: 0, right: 0, height: 8,
+        background: 'rgba(255,255,255,0.3)',
+      }} />
 
-      {/* Score — top right */}
+      {/* Score */}
       <div
         className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-2xl px-4 py-2"
         style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(4px)', boxShadow: '0 2px 10px rgba(0,0,0,0.12)' }}
@@ -433,7 +397,7 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
         <span className="text-2xl font-black text-green-700">{score}</span>
       </div>
 
-      {/* Difficulty — top left */}
+      {/* Difficulty */}
       <div
         className="absolute top-4 left-4 z-20 rounded-2xl px-3 py-2 text-sm font-semibold text-green-800"
         style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(4px)', boxShadow: '0 2px 10px rgba(0,0,0,0.12)' }}
@@ -441,28 +405,62 @@ export function DinoFeed({ onNeedQuestion, difficulty = 'medium' }) {
         {diffLabel}
       </div>
 
-      {/* Falling food objects */}
+      {/* Falling food */}
       {objects.map(item => (
-        <FoodItem
-          key={item.id}
-          item={item}
-          onTap={handleTap}
-          fallDuration={cfg.fallMs}
-          flying={item.flying}
-        />
+        <FoodItem key={item.id} item={item} fallDuration={cfg.fallMs} />
       ))}
 
-      {/* Sparkles on correct answer */}
+      {/* Sparkles */}
       {showSparkles && <Sparkles />}
 
-      {/* Dino — centered at bottom */}
+      {/* Dino — moves left/right via dinoX */}
       <div
-        className="absolute bottom-0 left-1/2 z-10"
-        style={{ transform: 'translateX(-50%)' }}
+        className="absolute bottom-0 z-10"
+        style={{
+          left: `${dinoX}%`,
+          transition: 'left 0.18s ease-out',
+        }}
       >
-        <div ref={dinoRef}>
-          <DinoSVG state={dinoState} />
-        </div>
+        {/* Catch-zone indicator under dino mouth */}
+        <div style={{
+          position: 'absolute',
+          bottom: 0,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 56,
+          height: 8,
+          borderRadius: 4,
+          background: 'rgba(74, 222, 128, 0.35)',
+        }} />
+        <DinoSVG state={dinoState} flipped={dinoFlipped} />
+      </div>
+
+      {/* ← → movement buttons */}
+      <button
+        className="absolute bottom-6 left-3 z-20 w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-lg active:scale-90 transition-transform"
+        style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(4px)' }}
+        onPointerDown={(e) => { e.preventDefault(); startMoving(-1) }}
+        onPointerUp={stopMoving}
+        onPointerLeave={stopMoving}
+      >
+        ◀
+      </button>
+      <button
+        className="absolute bottom-6 right-3 z-20 w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-lg active:scale-90 transition-transform"
+        style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(4px)' }}
+        onPointerDown={(e) => { e.preventDefault(); startMoving(1) }}
+        onPointerUp={stopMoving}
+        onPointerLeave={stopMoving}
+      >
+        ▶
+      </button>
+
+      {/* Hint label */}
+      <div
+        className="absolute bottom-20 left-1/2 z-20 text-xs font-semibold text-green-800 rounded-xl px-3 py-1"
+        style={{ transform: 'translateX(-50%)', background: 'rgba(255,255,255,0.7)' }}
+      >
+        Move dino under food to eat it!
       </div>
 
       {/* Paused overlay */}
