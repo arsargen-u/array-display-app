@@ -19,7 +19,7 @@ async function urlToBase64(url) {
   return compressImage(raw)
 }
 
-export function ProgramEditor({ program, onStartSession, onBack }) {
+export function ProgramEditor({ program, isSupervisor = false, onStartSession, onBack }) {
   const isNew = !program?.id
 
   // ── Core program settings ────────────────────────────────────────────────
@@ -190,6 +190,7 @@ export function ProgramEditor({ program, onStartSession, onBack }) {
       promptFading,
       errorCorrection,
       ...(program?.id && { id: program.id }),
+      ...(isNew && isSupervisor && { source: 'clinic' }),
     }
     const savedId = await saveProgram(programData)
 

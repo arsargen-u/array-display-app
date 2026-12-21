@@ -13,7 +13,8 @@ import { SettingsPanel }     from './components/Settings/SettingsPanel'
 import { LibraryManager }    from './components/Library/LibraryManager'
 import { CurriculumBrowser } from './components/Curriculum/CurriculumBrowser'
 import { CurriculumLauncher } from './components/Curriculum/CurriculumLauncher'
-import { getProgramImages, getProgramVariants, getAllPrograms, syncClinicPrograms } from './store/db'
+import { resolveReadyImages } from './utils/readyPictures'
+import { getProgramImages, getProgramVariants, getClinicCatalogPrograms, syncClinicPrograms } from './store/db'
 import { catalogService }   from './services/catalogService'
 import { supervisorAuth }   from './services/supervisorAuth'
 
@@ -39,7 +40,8 @@ export default function App() {
   const [showSettings,         setShowSettings]         = useState(false)
   const [curriculumTemplate,   setCurriculumTemplate]   = useState(null)
 
-  const [clinicPrograms,   setClinicPrograms]   = useState([])
+  const [syncCount,        setSyncCount]        = useState(0)
+  const [openFolder,       setOpenFolder]       = useState(null)
   const [catalogMeta,      setCatalogMeta]       = useState(null)
   const [catalogHasUpdate, setCatalogHasUpdate]  = useState(false)
   const [isSupervisor,     setIsSupervisor]      = useState(false)
@@ -47,13 +49,12 @@ export default function App() {
   const [exportJson,       setExportJson]        = useState('')
 
   useEffect(() => {
-    catalogService.fetch().then(catalog => {
+    catalogService.fetch().then(async catalog => {
       if (!catalog) return
+      await syncClinicPrograms(catalog.programs)
       setCatalogMeta({ version: catalog.version, clinicName: catalog.clinicName || 'Clinic' })
       setCatalogHasUpdate(catalogService.hasUpdate(catalog))
-      syncClinicPrograms(catalog.programs || []).then(() => {
-        setClinicPrograms(catalog.programs || [])
-      })
+      setSyncCount(n => n + 1)
     })
   }, [])
 
@@ -150,11 +151,30 @@ export default function App() {
   }
 
   const handleExportCatalog = async () => {
-    const all = await getAllPrograms()
-    const clinicOnes = all.filter(p => p.source === 'clinic')
+    const clinicOnes = await getClinicCatalogPrograms()
     const json = catalogService.exportJson(clinicOnes, localStorage.getItem('clinicName') || 'My Clinic')
     setExportJson(json)
     setShowExportModal(true)
+  }
+
+  // One tap on a built-in set: default settings, straight to the games
+  const handleStartReady = async (set) => {
+    const images = await resolveReadyImages(set, set.typicalStimuli)
+    // Never show a word card in place of a missing picture
+    const targets = set.typicalStimuli.filter(t => images[t])
+    if (targets.length < (set.stimulusType === 'tact' ? 1 : 2)) return false
+    handleCurriculumStart({
+      program: { id: set.id, name: set.name, stimulusType: set.stimulusType, sd: set.sd },
+      selectedTargets: targets,
+      arraySize: Math.min(set.arraySizeCfg.default, targets.length),
+      messyArray: false,
+      images,
+      imageVariants: {},
+      promptConfig: { type: 'none', fading: 'none' },
+      trialSets: null,
+      errorCorrection: { enabled: false },
+    })
+    return true
   }
 
   // Curriculum template → quick-launch setup screen
@@ -177,9 +197,9 @@ export default function App() {
 
       {/* Nav (hidden while playing) */}
       {screen !== SCREEN.PLAYING && (
-        <nav className="bg-indigo-700 text-white px-6 py-3 flex items-center gap-4 shadow-lg flex-shrink-0">
-          <span className="font-bold text-lg tracking-tight">Tact + Array</span>
-          <div className="flex gap-1 ml-2">
+        <nav className="bg-indigo-700 text-white px-2 sm:px-6 py-3 flex items-center gap-2 sm:gap-4 shadow-lg flex-shrink-0">
+          <span className="hidden sm:inline font-bold text-lg tracking-tight">Tact + Array</span>
+          <div className="flex gap-1 sm:ml-2">
             <NavTab
               active={screen === SCREEN.PROGRAMS || screen === SCREEN.PROGRAM_EDITOR}
               onClick={() => { setScreen(SCREEN.PROGRAMS); setEditingProgram(null) }}
@@ -199,20 +219,20 @@ export default function App() {
               🖼 Images
             </NavTab>
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
             {sessionConfig && screen !== SCREEN.GAME_SELECT && (
               <button
                 onClick={() => setScreen(SCREEN.GAME_SELECT)}
                 className="text-sm text-indigo-200 hover:text-white underline"
               >
-                Continue to game →
+                <span className="hidden sm:inline">Continue to game →</span><span className="sm:hidden">Game →</span>
               </button>
             )}
             <button
               onClick={() => setShowSettings(true)}
-              className="text-sm text-indigo-200 hover:text-white px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
+              className="text-sm text-indigo-200 hover:text-white px-2 sm:px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
             >
-              ⚙ Settings
+              ⚙<span className="hidden sm:inline"> Settings</span>
             </button>
           </div>
         </nav>
@@ -248,7 +268,11 @@ export default function App() {
               onSelectProgram={handleSelectProgram}
               onNewProgram={() => { setEditingProgram(null); setScreen(SCREEN.PROGRAM_EDITOR) }}
               onEditProgram={(p) => { setEditingProgram(p); setScreen(SCREEN.PROGRAM_EDITOR) }}
-              clinicPrograms={clinicPrograms}
+              syncCount={syncCount}
+              openFolder={openFolder}
+              onOpenFolder={setOpenFolder}
+              onStartReady={handleStartReady}
+              onReadyOptions={handleCurriculumQuickLaunch}
               catalogHasUpdate={catalogHasUpdate}
               catalogClinicName={catalogMeta?.clinicName || 'Clinic'}
               isSupervisor={isSupervisor}
@@ -265,6 +289,7 @@ export default function App() {
           <div className="absolute inset-0">
             <ProgramEditor
               program={editingProgram}
+              isSupervisor={isSupervisor}
               onStartSession={handleStartSession}
               onBack={() => { setScreen(SCREEN.PROGRAMS); setEditingProgram(null) }}
             />
@@ -288,7 +313,7 @@ export default function App() {
             <CurriculumLauncher
               template={curriculumTemplate}
               onStart={handleCurriculumStart}
-              onBack={() => setScreen(SCREEN.CURRICULUM)}
+              onBack={() => setScreen(curriculumTemplate.ready ? SCREEN.PROGRAMS : SCREEN.CURRICULUM)}
             />
           </div>
         )}
@@ -352,9 +377,9 @@ export default function App() {
               <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 text-sm text-purple-800 space-y-2">
                 <p className="font-semibold">How to publish to all RBTs:</p>
                 <ol className="list-decimal list-inside space-y-1 text-purple-700">
-                  <li>Copy the JSON below</li>
-                  <li>Replace <code className="bg-purple-100 px-1 rounded font-mono text-xs">public/clinic-catalog.json</code> in your GitHub repo</li>
-                  <li>Commit and push — Render auto-deploys</li>
+                  <li>Tap Download below</li>
+                  <li>On GitHub, upload the file into <code className="bg-purple-100 px-1 rounded font-mono text-xs">public/</code>, replacing <code className="bg-purple-100 px-1 rounded font-mono text-xs">clinic-catalog.json</code></li>
+                  <li>Commit — Render redeploys</li>
                   <li>All RBT apps show a 🔔 update badge on next open</li>
                 </ol>
               </div>

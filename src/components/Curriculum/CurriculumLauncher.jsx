@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { STIMULUS_TYPE } from '../../data/directPrograms'
 import { getLibraryImagesByLabels } from '../../store/db'
 import { ensureLibraryImages } from '../../utils/librarySeeder'
+import { resolveReadyImages } from '../../utils/readyPictures'
 
 function shuffle(arr) {
   const a = [...arr]
@@ -48,6 +49,18 @@ export function CurriculumLauncher({ template, onStart, onBack }) {
     const targets = selected.length > 0 ? selected : template.typicalStimuli ?? []
     setLaunching(true)
 
+    if (template.ready) {
+      const images = await resolveReadyImages(template, targets)
+      const loaded = targets.filter(t => images[t])
+      setLaunching(false)
+      if (loaded.length < (isTact ? 1 : 2)) {
+        setLoadMsg("Pictures didn't load. Check the internet connection and try again.")
+        return
+      }
+      start(loaded, images)
+      return
+    }
+
     // 1. Check what's already cached in the library
     let images = await getLibraryImagesByLabels(targets)
     const missing = targets.filter(t => !images[t])
@@ -72,7 +85,10 @@ export function CurriculumLauncher({ template, onStart, onBack }) {
 
     setLaunching(false)
     setLoadMsg('')
+    start(targets, images)
+  }
 
+  function start(targets, images) {
     onStart({
       program: {
         id:            template.id,
@@ -265,7 +281,7 @@ export function CurriculumLauncher({ template, onStart, onBack }) {
 
         {/* Start button — inside scroll so it's always reachable on mobile */}
         <div className="pt-1">
-          {launching && loadMsg && (
+          {loadMsg && (
             <p className="text-xs text-indigo-500 text-center mb-2 animate-pulse">{loadMsg}</p>
           )}
           <button

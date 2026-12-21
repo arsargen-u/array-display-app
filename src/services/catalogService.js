@@ -14,7 +14,8 @@ export const catalogService = {
     try {
       const res = await window.fetch(catalogService.getUrl(), { cache: 'no-cache' })
       if (!res.ok) return null
-      return res.json()
+      const catalog = await res.json()
+      return Array.isArray(catalog?.programs) ? catalog : null
     } catch { return null }
   },
 

@@ -1,35 +1,45 @@
 import { useState, useEffect } from 'react'
-import { getAllLocalPrograms, deleteProgram } from '../../store/db'
+import { getAllPrograms, deleteProgram, removeClinicProgram } from '../../store/db'
+import { ReadySets } from './ReadySets'
 
 export function ProgramList({
   onSelectProgram,
   onNewProgram,
   onEditProgram,
-  clinicPrograms = [],
+  syncCount = 0,
+  openFolder,
+  onOpenFolder,
+  onStartReady,
+  onReadyOptions,
   catalogHasUpdate = false,
   catalogClinicName = 'Clinic',
   isSupervisor = false,
   onExportCatalog,
   onMarkCatalogSeen,
 }) {
-  const [localPrograms, setLocalPrograms] = useState([])
+  const [programs, setPrograms] = useState([])
   const [loading, setLoading] = useState(true)
   const [showUpdateBanner, setShowUpdateBanner] = useState(catalogHasUpdate)
 
   useEffect(() => {
-    getAllLocalPrograms().then(p => { setLocalPrograms(p); setLoading(false) })
-  }, [])
+    getAllPrograms().then(p => { setPrograms(p); setLoading(false) })
+  }, [syncCount])
 
   useEffect(() => { setShowUpdateBanner(catalogHasUpdate) }, [catalogHasUpdate])
 
-  const handleDelete = async (id, e) => {
+  const handleDelete = async (program, e) => {
     e.stopPropagation()
-    if (!window.confirm('Delete this program and all its images?')) return
-    await deleteProgram(id)
-    setLocalPrograms(prev => prev.filter(p => p.id !== id))
+    const isClinic = program.source === 'clinic'
+    const message = isClinic
+      ? 'Remove this clinic program? RBTs lose it after you export and publish the catalog.'
+      : 'Delete this program and all its images?'
+    if (!window.confirm(message)) return
+    await (isClinic ? removeClinicProgram(program.id) : deleteProgram(program.id))
+    setPrograms(prev => prev.filter(p => p.id !== program.id))
   }
 
-  const totalCount = localPrograms.length + clinicPrograms.length
+  const clinicPrograms = programs.filter(p => p.source === 'clinic' && !p.removed)
+  const localPrograms  = programs.filter(p => p.source !== 'clinic')
   const hasClinic = clinicPrograms.length > 0
 
   function ProgramCard({ program, isClinic }) {
@@ -64,14 +74,12 @@ export function ProgramList({
               >
                 Edit
               </button>
-              {!isClinic && (
-                <button
-                  onClick={(e) => handleDelete(program.id, e)}
-                  className="text-xs text-red-400 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg font-medium transition-colors"
-                >
-                  ✕
-                </button>
-              )}
+              <button
+                onClick={(e) => handleDelete(program, e)}
+                className="text-xs text-red-400 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg font-medium transition-colors"
+              >
+                ✕
+              </button>
             </div>
           )}
         </div>
@@ -127,6 +135,13 @@ export function ProgramList({
           </div>
         )}
 
+        <ReadySets
+          openFolder={openFolder}
+          onOpenFolder={onOpenFolder}
+          onStart={onStartReady}
+          onOptions={onReadyOptions}
+        />
+
         {loading && <p className="text-center text-gray-400 py-12 text-sm">Loading…</p>}
 
         {/* Clinic programs */}
@@ -136,7 +151,7 @@ export function ProgramList({
               🏥 {catalogClinicName} Programs
             </p>
             {clinicPrograms.map(p => (
-              <ProgramCard key={p.id ?? p.clinicId} program={p} isClinic={true} />
+              <ProgramCard key={p.id} program={p} isClinic={true} />
             ))}
           </div>
         )}
@@ -149,20 +164,6 @@ export function ProgramList({
                 My Programs
               </p>
             )}
-            {localPrograms.length === 0 && !hasClinic && (
-              <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-                <span className="text-6xl">📋</span>
-                <p className="text-gray-700 font-semibold text-lg">No programs yet</p>
-                <p className="text-gray-400 text-sm">Create your first program to get started.</p>
-                <p className="text-gray-300 text-xs">Add any targets from any curriculum — or make your own.</p>
-                <button
-                  onClick={onNewProgram}
-                  className="mt-2 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-semibold text-sm hover:bg-indigo-700 active:scale-95 transition-all"
-                >
-                  + New Program
-                </button>
-              </div>
-            )}
             {localPrograms.map(p => (
               <ProgramCard key={p.id} program={p} isClinic={false} />
             ))}
@@ -170,7 +171,7 @@ export function ProgramList({
         )}
 
         {/* Add new program button */}
-        {!loading && totalCount > 0 && (
+        {!loading && (
           <button
             onClick={onNewProgram}
             className="w-full py-3 border-2 border-dashed border-gray-300 hover:border-indigo-400 text-gray-500 hover:text-indigo-600 rounded-xl text-sm font-semibold transition-all"
